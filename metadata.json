@@ -1,0 +1,6 @@
+{
+  "name": "الفوج الأول (المضرية) في حمص",
+  "description": "الموقع التعريفي الرسمي للفوج الأول (المضرية) في حمص (تأسس عام 1934) مع لوحة إدارة خاصة محمية لنشر الأخبار والأنشطة والصور وتاريخ الفوج.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

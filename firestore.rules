@@ -1,0 +1,355 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ─── Global Helpers ──────────────────────────────────────────────
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerified() && request.auth.token.email == 'habbal0947182175@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https?://.+'));
+    }
+
+    function isSafeRasterDataUrl(val) {
+      return val.size() >= 25 && (
+        val[0:23] == 'data:image/jpeg;base64,' ||
+        val[0:22] == 'data:image/png;base64,' ||
+        val[0:23] == 'data:image/webp;base64,'
+      );
+    }
+
+    function isOptionalImageUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val == '' || val.matches('^https?://.+') || isSafeRasterDataUrl(val)
+      );
+    }
+
+    function isRequiredImageUrl(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen && (
+        val.matches('^https?://.+') || isSafeRasterDataUrl(val)
+      );
+    }
+
+    function isValidStatus(val) {
+      return val is string && val in ['draft', 'published'];
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp;
+    }
+
+    // ─── Validation Blueprints ───────────────────────────────────────
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'troopName', 'foundingYear', 'heroSubtitle', 'aboutText', 'logoUrl',
+          'contactAddress', 'contactPhone', 'contactEmail',
+          'facebookUrl', 'instagramUrl', 'whatsappUrl', 'youtubeUrl',
+          'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'troopName', 'foundingYear', 'heroSubtitle', 'aboutText', 'logoUrl',
+          'contactAddress', 'contactPhone', 'contactEmail',
+          'facebookUrl', 'instagramUrl', 'whatsappUrl', 'youtubeUrl',
+          'updatedAt', 'updatedBy'
+        ])
+        && data.troopName is string && data.troopName.size() >= 1 && data.troopName.size() <= 120
+        && data.foundingYear is string && data.foundingYear.size() >= 4 && data.foundingYear.size() <= 10
+        && data.heroSubtitle is string && data.heroSubtitle.size() <= 400
+        && data.aboutText is string && data.aboutText.size() <= 6000
+        && isOptionalImageUrl(data.logoUrl, 550000)
+        && data.contactAddress is string && data.contactAddress.size() <= 300
+        && data.contactPhone is string && data.contactPhone.size() <= 60
+        && data.contactEmail is string && data.contactEmail.size() <= 120
+        && isOptionalUrl(data.facebookUrl, 500)
+        && isOptionalUrl(data.instagramUrl, 500)
+        && isOptionalUrl(data.whatsappUrl, 500)
+        && isOptionalUrl(data.youtubeUrl, 500)
+        && isValidTimestamp(data.updatedAt)
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll([
+          'title', 'summary', 'content', 'category', 'dateLabel',
+          'imageUrl', 'status', 'authorId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'summary', 'content', 'category', 'dateLabel',
+          'imageUrl', 'status', 'authorId', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.summary is string && data.summary.size() <= 500
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 10000
+        && data.category is string && data.category.size() <= 80
+        && data.dateLabel is string && data.dateLabel.size() <= 60
+        && isOptionalImageUrl(data.imageUrl, 550000)
+        && isValidStatus(data.status)
+        && data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'dateLabel', 'location', 'summary',
+          'description', 'imageUrl', 'status', 'authorId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'category', 'dateLabel', 'location', 'summary',
+          'description', 'imageUrl', 'status', 'authorId', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.category is string && data.category.size() <= 80
+        && data.dateLabel is string && data.dateLabel.size() <= 80
+        && data.location is string && data.location.size() <= 160
+        && data.summary is string && data.summary.size() <= 500
+        && data.description is string && data.description.size() <= 8000
+        && isOptionalImageUrl(data.imageUrl, 550000)
+        && isValidStatus(data.status)
+        && data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGalleryPhoto(data) {
+      return data.keys().hasAll([
+          'title', 'caption', 'dateLabel', 'imageUrl',
+          'status', 'authorId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'caption', 'dateLabel', 'imageUrl',
+          'status', 'authorId', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.caption is string && data.caption.size() <= 600
+        && data.dateLabel is string && data.dateLabel.size() <= 60
+        && isRequiredImageUrl(data.imageUrl, 550000)
+        && isValidStatus(data.status)
+        && data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMilestone(data) {
+      return data.keys().hasAll([
+          'year', 'sortYear', 'title', 'description',
+          'imageUrl', 'status', 'authorId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'year', 'sortYear', 'title', 'description',
+          'imageUrl', 'status', 'authorId', 'createdAt', 'updatedAt'
+        ])
+        && data.year is string && data.year.size() >= 1 && data.year.size() <= 30
+        && (data.sortYear is int || data.sortYear is float)
+        && data.sortYear >= 1800 && data.sortYear <= 2200
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.description is string && data.description.size() <= 4000
+        && isOptionalImageUrl(data.imageUrl, 550000)
+        && isValidStatus(data.status)
+        && data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['label', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['label', 'addedBy', 'createdAt'])
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128
+        && isValidTimestamp(data.createdAt);
+    }
+
+    // ─── /siteSettings/main ──────────────────────────────────────────
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'main';
+      allow list: if false;
+
+      allow create: if isValidId(settingId)
+        && settingId == 'main'
+        && isSignedIn()
+        && isValidSiteSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(settingId)
+        && settingId == 'main'
+        && isSignedIn()
+        && isValidSiteSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'troopName', 'foundingYear', 'heroSubtitle', 'aboutText', 'logoUrl',
+          'contactAddress', 'contactPhone', 'contactEmail',
+          'facebookUrl', 'instagramUrl', 'whatsappUrl', 'youtubeUrl',
+          'updatedAt', 'updatedBy'
+        ])
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // ─── /posts/{postId} ─────────────────────────────────────────────
+    match /posts/{postId} {
+      allow get: if isValidId(postId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+
+      allow create: if isValidId(postId)
+        && isSignedIn()
+        && isValidPost(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(postId)
+        && isSignedIn()
+        && isValidPost(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'summary', 'content', 'category', 'dateLabel',
+          'imageUrl', 'status', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isValidId(postId) && isAdmin();
+    }
+
+    // ─── /activities/{activityId} ────────────────────────────────────
+    match /activities/{activityId} {
+      allow get: if isValidId(activityId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+
+      allow create: if isValidId(activityId)
+        && isSignedIn()
+        && isValidActivity(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(activityId)
+        && isSignedIn()
+        && isValidActivity(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'dateLabel', 'location', 'summary',
+          'description', 'imageUrl', 'status', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isValidId(activityId) && isAdmin();
+    }
+
+    // ─── /gallery/{photoId} ──────────────────────────────────────────
+    match /gallery/{photoId} {
+      allow get: if isValidId(photoId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+
+      allow create: if isValidId(photoId)
+        && isSignedIn()
+        && isValidGalleryPhoto(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(photoId)
+        && isSignedIn()
+        && isValidGalleryPhoto(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'caption', 'dateLabel', 'imageUrl', 'status', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isValidId(photoId) && isAdmin();
+    }
+
+    // ─── /milestones/{milestoneId} ───────────────────────────────────
+    match /milestones/{milestoneId} {
+      allow get: if isValidId(milestoneId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+
+      allow create: if isValidId(milestoneId)
+        && isSignedIn()
+        && isValidMilestone(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(milestoneId)
+        && isSignedIn()
+        && isValidMilestone(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'year', 'sortYear', 'title', 'description', 'imageUrl', 'status', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isValidId(milestoneId) && isAdmin();
+    }
+
+    // ─── /admins/{adminUid} ──────────────────────────────────────────
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isPrimaryAdmin() || (isSignedIn() && request.auth.uid == adminUid));
+      allow list: if isPrimaryAdmin();
+
+      allow create: if isValidId(adminUid)
+        && isPrimaryAdmin()
+        && isValidAdminMember(incoming())
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidId(adminUid)
+        && isPrimaryAdmin()
+        && isValidAdminMember(incoming())
+        && incoming().addedBy == existing().addedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label']);
+
+      allow delete: if isValidId(adminUid) && isPrimaryAdmin();
+    }
+  }
+}

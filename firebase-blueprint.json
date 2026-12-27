@@ -1,0 +1,398 @@
+{
+  "entities": {
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Public identity, emblem, overview text, and contact links for the First Troop (Al-Mudariyah) in Homs.",
+      "type": "object",
+      "properties": {
+        "troopName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Official Arabic troop name."
+        },
+        "foundingYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10,
+          "description": "Founding year string (1934)."
+        },
+        "heroSubtitle": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional short subtitle shown in the hero section."
+        },
+        "aboutText": {
+          "type": "string",
+          "maxLength": 6000,
+          "description": "Detailed About the Troop narrative."
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 550000,
+          "pattern": "^$|^https?://.+|^data:image/(jpeg|png|webp);base64,.+",
+          "description": "Full emblem image URL or compressed raster data URL."
+        },
+        "contactAddress": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Troop address in Homs."
+        },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Contact phone number."
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Contact email address."
+        },
+        "facebookUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^$|^https?://.+",
+          "description": "Facebook page URL."
+        },
+        "instagramUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^$|^https?://.+",
+          "description": "Instagram profile URL."
+        },
+        "whatsappUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^$|^https?://.+",
+          "description": "WhatsApp link URL."
+        },
+        "youtubeUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^$|^https?://.+",
+          "description": "YouTube channel URL."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the admin who saved settings."
+        }
+      },
+      "required": [
+        "troopName",
+        "foundingYear",
+        "heroSubtitle",
+        "aboutText",
+        "logoUrl",
+        "contactAddress",
+        "contactPhone",
+        "contactEmail",
+        "facebookUrl",
+        "instagramUrl",
+        "whatsappUrl",
+        "youtubeUrl",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "News article or public announcement managed by authorized troop admins.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "dateLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 550000,
+          "pattern": "^$|^https?://.+|^data:image/(jpeg|png|webp);base64,.+"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "summary",
+        "content",
+        "category",
+        "dateLabel",
+        "imageUrl",
+        "status",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Activity": {
+      "title": "Activity",
+      "description": "Scout or cultural troop activity entry.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "dateLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 550000,
+          "pattern": "^$|^https?://.+|^data:image/(jpeg|png|webp);base64,.+"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "dateLabel",
+        "location",
+        "summary",
+        "description",
+        "imageUrl",
+        "status",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GalleryPhoto": {
+      "title": "GalleryPhoto",
+      "description": "Photograph displayed in the troop photo gallery.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "dateLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 550000,
+          "pattern": "^https?://.+|^data:image/(jpeg|png|webp);base64,.+"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "caption",
+        "dateLabel",
+        "imageUrl",
+        "status",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Milestone": {
+      "title": "Milestone",
+      "description": "Chronological historical milestone of the troop.",
+      "type": "object",
+      "properties": {
+        "year": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "sortYear": {
+          "type": "number",
+          "description": "Numeric year used for chronological sorting."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 550000,
+          "pattern": "^$|^https?://.+|^data:image/(jpeg|png|webp);base64,.+"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "year",
+        "sortYear",
+        "title",
+        "description",
+        "imageUrl",
+        "status",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized troop administrator record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "label",
+        "addedBy",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Publicly readable site settings document at settingId 'main'; writable by verified admins only."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "News and announcements. Published items are publicly readable; drafts and mutations require admin role."
+    },
+    "/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/Activity" },
+      "description": "Troop activities. Published items are publicly readable; drafts and mutations require admin role."
+    },
+    "/gallery/{photoId}": {
+      "schema": { "$ref": "#/entities/GalleryPhoto" },
+      "description": "Troop photo gallery. Published items are publicly readable; drafts and mutations require admin role."
+    },
+    "/milestones/{milestoneId}": {
+      "schema": { "$ref": "#/entities/Milestone" },
+      "description": "Troop historical milestones. Published items are publicly readable; drafts and mutations require admin role."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Authorized administrator registry managed exclusively by the verified primary owner email."
+    }
+  }
+}
