@@ -30,7 +30,9 @@ service cloud.firestore {
     }
 
     function isPrimaryAdmin() {
-      return isVerified() && request.auth.token.email == 'habbal0947182175@gmail.com';
+      return isVerified()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'habbal0947182175@gmail.com';
     }
 
     function isValidEmailDocId(id) {

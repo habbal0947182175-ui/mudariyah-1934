@@ -104,12 +104,14 @@ export function formatAdminErrorAr(error: unknown, fallback: string): string {
   if (!raw) return fallback;
 
   let inner = raw;
+  let opType: OperationType | undefined;
   if (raw.trim().startsWith('{')) {
     try {
       const parsed = JSON.parse(raw) as Partial<FirestoreErrorInfo>;
       if (parsed.error && typeof parsed.error === 'string') {
         inner = parsed.error;
       }
+      opType = parsed.operationType;
     } catch {
       // keep raw
     }
@@ -119,7 +121,17 @@ export function formatAdminErrorAr(error: unknown, fallback: string): string {
   }
 
   const lower = inner.toLowerCase();
-  if (lower.includes('permission') || lower.includes('insufficient')) {
+  if (
+    lower.includes('unauthenticated') ||
+    lower.includes('(401)') ||
+    lower.includes('invalid authentication credentials')
+  ) {
+    return 'انتهت صلاحية جلسة الدخول. يرجى تسجيل الخروج ثم إعادة تسجيل الدخول بحساب Google.';
+  }
+  if (lower.includes('permission') || lower.includes('insufficient') || lower.includes('(403)')) {
+    if (opType === OperationType.LIST || opType === OperationType.GET) {
+      return 'تم رفض قراءة البيانات من قاعدة البيانات. تأكد أنك مسجّل الدخول بحساب المالك الرئيسي المعتمد.';
+    }
     return 'تم رفض الحفظ من قاعدة البيانات. تأكد أنك مسجّل الدخول بحساب المدير المعتمد وأن الحقول والرابط أو الصورة صالحة.';
   }
   if (lower.includes('quota') || lower.includes('resource-exhausted')) {

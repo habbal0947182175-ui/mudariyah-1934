@@ -23,8 +23,9 @@ export function AdminAdminsTab() {
     null
   );
 
-  async function load() {
+  async function load(clearFeedback = false) {
     setLoading(true);
+    if (clearFeedback) setFeedback(null);
     try {
       const [emailsRes, legacyRes] = await Promise.allSettled([
         fetchAdminEmails(),
@@ -32,8 +33,11 @@ export function AdminAdminsTab() {
       ]);
       if (emailsRes.status === 'fulfilled') setEmailAdmins(emailsRes.value);
       if (legacyRes.status === 'fulfilled') setLegacyAdmins(legacyRes.value);
-      if (emailsRes.status === 'rejected' && legacyRes.status === 'rejected') {
-        setFeedback({ type: 'error', text: 'تعذّر تحميل قائمة المدراء المصرّح لهم.' });
+      if (emailsRes.status === 'rejected') {
+        setFeedback({
+          type: 'error',
+          text: formatAdminErrorAr(emailsRes.reason, 'تعذّر تحميل قائمة المدراء المصرّح لهم.'),
+        });
       }
     } finally {
       setLoading(false);
@@ -116,18 +120,30 @@ export function AdminAdminsTab() {
       {feedback && (
         <div
           role="status"
-          className={`flex items-center gap-2.5 px-4 py-3 text-sm border ${
+          className={`flex items-center justify-between gap-3 px-4 py-3 text-sm border ${
             feedback.type === 'success'
               ? 'bg-[#4B2672]/5 border-[#4B2672]/30 text-[#4B2672]'
               : 'bg-[#8F1D24]/5 border-[#8F1D24]/30 text-[#8F1D24]'
           }`}
         >
-          {feedback.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-          ) : (
-            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            {feedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>{feedback.text}</span>
+          </div>
+          {feedback.type === 'error' && (
+            <button
+              type="button"
+              onClick={() => void load(true)}
+              disabled={loading}
+              className="px-3 py-1 text-xs font-medium border border-[#8F1D24]/30 hover:bg-[#8F1D24]/10 transition-colors shrink-0 cursor-pointer disabled:opacity-60"
+            >
+              إعادة المحاولة
+            </button>
           )}
-          <span>{feedback.text}</span>
         </div>
       )}
 

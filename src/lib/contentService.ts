@@ -20,9 +20,11 @@ import {
   OperationType,
 } from './firebase';
 import {
+  RestHttpError,
   restGetPublicDoc,
   restListCollectionWithAuth,
   restListPublished,
+  restListQueryWithAuth,
 } from './firestoreRestFallback';
 import { compressImageForUpload } from './imageCompressor';
 import {
@@ -585,21 +587,55 @@ export async function deleteMilestone(id: string): Promise<void> {
 
 // ─── Admin Members (Owner only) ──────────────────────────────────
 
-export async function fetchAdmins(): Promise<AdminMemberItem[]> {
-  const path = 'admins';
-  try {
-    if (auth.currentUser) {
-      const idToken = await auth.currentUser.getIdToken();
-      return await restListCollectionWithAuth<Omit<AdminMemberItem, 'id'>>(path, idToken, 50);
+async function fetchAdminRegistryCollection<T>(
+  path: 'admins' | 'adminEmails',
+  maxItems = 50
+): Promise<Array<T & { id: string }>> {
+  let restError: unknown = null;
+  if (auth.currentUser) {
+    let idToken = await auth.currentUser.getIdToken();
+    try {
+      return await restListCollectionWithAuth<T>(path, idToken, maxItems);
+    } catch (error) {
+      if (isOfflineOrUnavailableError(error)) {
+        throw new OfflineReadError();
+      }
+      restError = error;
+      if (error instanceof RestHttpError && error.status === 401) {
+        try {
+          idToken = await auth.currentUser.getIdToken(true);
+          return await restListCollectionWithAuth<T>(path, idToken, maxItems);
+        } catch (retryError) {
+          if (isOfflineOrUnavailableError(retryError)) {
+            throw new OfflineReadError();
+          }
+          restError = retryError;
+        }
+      }
+      try {
+        return await restListQueryWithAuth<T>(path, idToken, maxItems);
+      } catch (queryError) {
+        if (isOfflineOrUnavailableError(queryError)) {
+          throw new OfflineReadError();
+        }
+        restError = queryError;
+      }
     }
-    const snap = await getDocs(query(collection(db, path), limit(50)));
-    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AdminMemberItem, 'id'>) }));
-  } catch (error) {
-    if (isOfflineOrUnavailableError(error)) {
+  }
+
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(maxItems)));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as T) }));
+  } catch (sdkError) {
+    if (isOfflineOrUnavailableError(sdkError)) {
       throw new OfflineReadError();
     }
-    handleFirestoreError(error, OperationType.LIST, path);
+    handleFirestoreError(restError ?? sdkError, OperationType.LIST, path);
   }
+}
+
+export async function fetchAdmins(): Promise<AdminMemberItem[]> {
+  return fetchAdminRegistryCollection<Omit<AdminMemberItem, 'id'>>('admins', 50);
 }
 
 export async function addAdminMember(adminUid: string, label: string): Promise<void> {
@@ -633,20 +669,7 @@ export async function removeAdminMember(adminUid: string): Promise<void> {
 }
 
 export async function fetchAdminEmails(): Promise<AdminEmailMemberItem[]> {
-  const path = 'adminEmails';
-  try {
-    if (auth.currentUser) {
-      const idToken = await auth.currentUser.getIdToken();
-      return await restListCollectionWithAuth<Omit<AdminEmailMemberItem, 'id'>>(path, idToken, 50);
-    }
-    const snap = await getDocs(query(collection(db, path), limit(50)));
-    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AdminEmailMemberItem, 'id'>) }));
-  } catch (error) {
-    if (isOfflineOrUnavailableError(error)) {
-      throw new OfflineReadError();
-    }
-    handleFirestoreError(error, OperationType.LIST, path);
-  }
+  return fetchAdminRegistryCollection<Omit<AdminEmailMemberItem, 'id'>>('adminEmails', 50);
 }
 
 export async function addAdminEmail(emailInput: string, label: string): Promise<void> {

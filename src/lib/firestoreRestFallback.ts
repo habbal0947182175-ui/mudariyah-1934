@@ -63,6 +63,22 @@ export class RestHttpError extends Error {
   }
 }
 
+async function readRestErrorDetail(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as {
+      error?: { message?: string; status?: string };
+    };
+    const status = body?.error?.status;
+    const message = body?.error?.message;
+    if (status && message) return `${status}: ${message}`;
+    if (message) return message;
+    if (status) return status;
+  } catch {
+    // Ignore non-JSON error responses
+  }
+  return '';
+}
+
 function buildAuthHeaders(idToken?: string): Record<string, string> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (idToken) {
@@ -83,7 +99,11 @@ export async function restGetPublicDoc<T>(path: string): Promise<T | null> {
   });
   if (res.status === 404) return null;
   if (!res.ok) {
-    throw new RestHttpError(res.status, `REST GET failed (${res.status}) for ${path}`);
+    const detail = await readRestErrorDetail(res);
+    throw new RestHttpError(
+      res.status,
+      `REST GET failed (${res.status}) for ${path}${detail ? `: ${detail}` : ''}`
+    );
   }
   const data = (await res.json()) as FirestoreRestDocument;
   return decodeDocument<T>(data);
@@ -97,7 +117,11 @@ export async function restGetDocWithAuth<T>(path: string, idToken: string): Prom
   });
   if (res.status === 404) return null;
   if (!res.ok) {
-    throw new RestHttpError(res.status, `REST GET failed (${res.status}) for ${path}`);
+    const detail = await readRestErrorDetail(res);
+    throw new RestHttpError(
+      res.status,
+      `REST GET failed (${res.status}) for ${path}${detail ? `: ${detail}` : ''}`
+    );
   }
   const data = (await res.json()) as FirestoreRestDocument;
   return decodeDocument<T>(data);
@@ -129,7 +153,11 @@ export async function restListPublished<T>(
     }),
   });
   if (!res.ok) {
-    throw new RestHttpError(res.status, `REST LIST failed (${res.status}) for ${collectionId}`);
+    const detail = await readRestErrorDetail(res);
+    throw new RestHttpError(
+      res.status,
+      `REST LIST failed (${res.status}) for ${collectionId}${detail ? `: ${detail}` : ''}`
+    );
   }
   const rows = (await res.json()) as Array<{ document?: FirestoreRestDocument }>;
   return rows
@@ -151,8 +179,44 @@ export async function restListCollectionWithAuth<T>(
   });
   if (res.status === 404) return [];
   if (!res.ok) {
-    throw new RestHttpError(res.status, `REST LIST failed (${res.status}) for ${collectionId}`);
+    const detail = await readRestErrorDetail(res);
+    throw new RestHttpError(
+      res.status,
+      `REST LIST failed (${res.status}) for ${collectionId}${detail ? `: ${detail}` : ''}`
+    );
   }
   const data = (await res.json()) as { documents?: FirestoreRestDocument[] };
   return (data.documents ?? []).map((doc) => decodeDocument<T>(doc));
+}
+
+export async function restListQueryWithAuth<T>(
+  collectionId: string,
+  idToken: string,
+  maxItems = 50
+): Promise<Array<T & { id: string }>> {
+  const res = await fetchWithTimeout(`${BASE_URL}:runQuery${API_KEY_PARAM}`, {
+    method: 'POST',
+    headers: {
+      ...buildAuthHeaders(idToken),
+      'Content-Type': 'application/json',
+    },
+    cache: 'no-store',
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId }],
+        limit: maxItems,
+      },
+    }),
+  });
+  if (!res.ok) {
+    const detail = await readRestErrorDetail(res);
+    throw new RestHttpError(
+      res.status,
+      `REST RUNQUERY failed (${res.status}) for ${collectionId}${detail ? `: ${detail}` : ''}`
+    );
+  }
+  const rows = (await res.json()) as Array<{ document?: FirestoreRestDocument }>;
+  return rows
+    .filter((row): row is { document: FirestoreRestDocument } => Boolean(row.document))
+    .map((row) => decodeDocument<T>(row.document));
 }
