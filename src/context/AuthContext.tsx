@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../lib/firebase';
+import { auth, googleProvider } from '../lib/firebase';
+import { restGetDocWithAuth } from '../lib/firestoreRestFallback';
 import { PRIMARY_ADMIN_EMAIL } from '../types/content';
 import { isValidDocId } from '../lib/validation';
 
@@ -56,14 +56,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       setAdminCheckDone(false);
       try {
-        const snap = await getDoc(doc(db, 'admins', nextUser.uid));
-        setIsAdmin(snap.exists());
-      } catch (error) {
-        try {
-          handleFirestoreError(error, OperationType.GET, `admins/${nextUser.uid}`);
-        } catch {
-          setIsAdmin(false);
-        }
+        const idToken = await nextUser.getIdToken();
+        const adminDoc = await restGetDocWithAuth<{ label?: string }>(
+          `admins/${nextUser.uid}`,
+          idToken
+        );
+        setIsAdmin(Boolean(adminDoc));
+      } catch {
+        setIsAdmin(false);
       } finally {
         setAdminCheckDone(true);
       }

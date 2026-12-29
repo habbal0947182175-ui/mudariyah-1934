@@ -19,7 +19,11 @@ import {
   isOfflineOrUnavailableError,
   OperationType,
 } from './firebase';
-import { restGetPublicDoc, restListPublished } from './firestoreRestFallback';
+import {
+  restGetPublicDoc,
+  restListCollectionWithAuth,
+  restListPublished,
+} from './firestoreRestFallback';
 import { compressImageForUpload } from './imageCompressor';
 import {
   DEFAULT_SITE_SETTINGS,
@@ -61,9 +65,8 @@ function sortByCreatedDesc<T extends { createdAt?: Timestamp }>(items: T[]): T[]
 export async function fetchSiteSettings(): Promise<SiteSettings> {
   const path = 'siteSettings/main';
   try {
-    const snap = await getDoc(doc(db, 'siteSettings', 'main'));
-    if (!snap.exists()) return { ...DEFAULT_SITE_SETTINGS };
-    const data = snap.data() as Partial<SiteSettings>;
+    const data = await restGetPublicDoc<Partial<SiteSettings>>(path);
+    if (!data) return { ...DEFAULT_SITE_SETTINGS };
     return {
       ...DEFAULT_SITE_SETTINGS,
       ...data,
@@ -72,20 +75,25 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
     };
   } catch (error) {
     if (isOfflineOrUnavailableError(error)) {
-      try {
-        const data = await restGetPublicDoc<Partial<SiteSettings>>(path);
-        if (!data) return { ...DEFAULT_SITE_SETTINGS };
-        return {
-          ...DEFAULT_SITE_SETTINGS,
-          ...data,
-          troopName: data.troopName?.trim() || DEFAULT_SITE_SETTINGS.troopName,
-          foundingYear: data.foundingYear?.trim() || DEFAULT_SITE_SETTINGS.foundingYear,
-        };
-      } catch {
+      throw new OfflineReadError();
+    }
+    // Fall back to Firestore SDK only for non-network responses
+    try {
+      const snap = await getDoc(doc(db, 'siteSettings', 'main'));
+      if (!snap.exists()) return { ...DEFAULT_SITE_SETTINGS };
+      const data = snap.data() as Partial<SiteSettings>;
+      return {
+        ...DEFAULT_SITE_SETTINGS,
+        ...data,
+        troopName: data.troopName?.trim() || DEFAULT_SITE_SETTINGS.troopName,
+        foundingYear: data.foundingYear?.trim() || DEFAULT_SITE_SETTINGS.foundingYear,
+      };
+    } catch (sdkError) {
+      if (isOfflineOrUnavailableError(sdkError)) {
         throw new OfflineReadError();
       }
+      handleFirestoreError(sdkError, OperationType.GET, path);
     }
-    handleFirestoreError(error, OperationType.GET, path);
   }
 }
 
@@ -150,26 +158,31 @@ export async function saveSiteSettings(input: Omit<SiteSettings, 'updatedAt' | '
 export async function fetchPosts(includeDrafts: boolean): Promise<PostItem[]> {
   const path = 'posts';
   try {
-    const colRef = collection(db, path);
-    const q = includeDrafts
-      ? query(colRef, limit(100))
-      : query(colRef, where('status', '==', 'published'), limit(50));
-    const snap = await getDocs(q);
-    const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PostItem, 'id'>) }));
+    if (includeDrafts && auth.currentUser) {
+      const idToken = await auth.currentUser.getIdToken();
+      const items = await restListCollectionWithAuth<Omit<PostItem, 'id'>>(path, idToken, 100);
+      return sortByCreatedDesc(items);
+    }
+    const items = await restListPublished<Omit<PostItem, 'id'>>(path, 50);
     return sortByCreatedDesc(items);
   } catch (error) {
-    if (!includeDrafts && isOfflineOrUnavailableError(error)) {
-      try {
-        const items = await restListPublished<Omit<PostItem, 'id'>>(path, 50);
-        return sortByCreatedDesc(items);
-      } catch {
-        throw new OfflineReadError();
-      }
-    }
     if (isOfflineOrUnavailableError(error)) {
       throw new OfflineReadError();
     }
-    handleFirestoreError(error, OperationType.LIST, path);
+    try {
+      const colRef = collection(db, path);
+      const q = includeDrafts
+        ? query(colRef, limit(100))
+        : query(colRef, where('status', '==', 'published'), limit(50));
+      const snap = await getDocs(q);
+      const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PostItem, 'id'>) }));
+      return sortByCreatedDesc(items);
+    } catch (sdkError) {
+      if (isOfflineOrUnavailableError(sdkError)) {
+        throw new OfflineReadError();
+      }
+      handleFirestoreError(sdkError, OperationType.LIST, path);
+    }
   }
 }
 
@@ -251,26 +264,31 @@ export async function deletePost(id: string): Promise<void> {
 export async function fetchActivities(includeDrafts: boolean): Promise<ActivityItem[]> {
   const path = 'activities';
   try {
-    const colRef = collection(db, path);
-    const q = includeDrafts
-      ? query(colRef, limit(100))
-      : query(colRef, where('status', '==', 'published'), limit(50));
-    const snap = await getDocs(q);
-    const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ActivityItem, 'id'>) }));
+    if (includeDrafts && auth.currentUser) {
+      const idToken = await auth.currentUser.getIdToken();
+      const items = await restListCollectionWithAuth<Omit<ActivityItem, 'id'>>(path, idToken, 100);
+      return sortByCreatedDesc(items);
+    }
+    const items = await restListPublished<Omit<ActivityItem, 'id'>>(path, 50);
     return sortByCreatedDesc(items);
   } catch (error) {
-    if (!includeDrafts && isOfflineOrUnavailableError(error)) {
-      try {
-        const items = await restListPublished<Omit<ActivityItem, 'id'>>(path, 50);
-        return sortByCreatedDesc(items);
-      } catch {
-        throw new OfflineReadError();
-      }
-    }
     if (isOfflineOrUnavailableError(error)) {
       throw new OfflineReadError();
     }
-    handleFirestoreError(error, OperationType.LIST, path);
+    try {
+      const colRef = collection(db, path);
+      const q = includeDrafts
+        ? query(colRef, limit(100))
+        : query(colRef, where('status', '==', 'published'), limit(50));
+      const snap = await getDocs(q);
+      const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ActivityItem, 'id'>) }));
+      return sortByCreatedDesc(items);
+    } catch (sdkError) {
+      if (isOfflineOrUnavailableError(sdkError)) {
+        throw new OfflineReadError();
+      }
+      handleFirestoreError(sdkError, OperationType.LIST, path);
+    }
   }
 }
 
@@ -352,29 +370,34 @@ export async function deleteActivity(id: string): Promise<void> {
 export async function fetchGallery(includeDrafts: boolean): Promise<GalleryPhotoItem[]> {
   const path = 'gallery';
   try {
-    const colRef = collection(db, path);
-    const q = includeDrafts
-      ? query(colRef, limit(100))
-      : query(colRef, where('status', '==', 'published'), limit(60));
-    const snap = await getDocs(q);
-    const items = snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<GalleryPhotoItem, 'id'>),
-    }));
+    if (includeDrafts && auth.currentUser) {
+      const idToken = await auth.currentUser.getIdToken();
+      const items = await restListCollectionWithAuth<Omit<GalleryPhotoItem, 'id'>>(path, idToken, 100);
+      return sortByCreatedDesc(items);
+    }
+    const items = await restListPublished<Omit<GalleryPhotoItem, 'id'>>(path, 60);
     return sortByCreatedDesc(items);
   } catch (error) {
-    if (!includeDrafts && isOfflineOrUnavailableError(error)) {
-      try {
-        const items = await restListPublished<Omit<GalleryPhotoItem, 'id'>>(path, 60);
-        return sortByCreatedDesc(items);
-      } catch {
-        throw new OfflineReadError();
-      }
-    }
     if (isOfflineOrUnavailableError(error)) {
       throw new OfflineReadError();
     }
-    handleFirestoreError(error, OperationType.LIST, path);
+    try {
+      const colRef = collection(db, path);
+      const q = includeDrafts
+        ? query(colRef, limit(100))
+        : query(colRef, where('status', '==', 'published'), limit(60));
+      const snap = await getDocs(q);
+      const items = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<GalleryPhotoItem, 'id'>),
+      }));
+      return sortByCreatedDesc(items);
+    } catch (sdkError) {
+      if (isOfflineOrUnavailableError(sdkError)) {
+        throw new OfflineReadError();
+      }
+      handleFirestoreError(sdkError, OperationType.LIST, path);
+    }
   }
 }
 
@@ -450,29 +473,34 @@ export async function deleteGalleryPhoto(id: string): Promise<void> {
 export async function fetchMilestones(includeDrafts: boolean): Promise<MilestoneItem[]> {
   const path = 'milestones';
   try {
-    const colRef = collection(db, path);
-    const q = includeDrafts
-      ? query(colRef, limit(100))
-      : query(colRef, where('status', '==', 'published'), limit(50));
-    const snap = await getDocs(q);
-    const items = snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<MilestoneItem, 'id'>),
-    }));
+    if (includeDrafts && auth.currentUser) {
+      const idToken = await auth.currentUser.getIdToken();
+      const items = await restListCollectionWithAuth<Omit<MilestoneItem, 'id'>>(path, idToken, 100);
+      return items.sort((a, b) => (a.sortYear ?? 0) - (b.sortYear ?? 0));
+    }
+    const items = await restListPublished<Omit<MilestoneItem, 'id'>>(path, 50);
     return items.sort((a, b) => (a.sortYear ?? 0) - (b.sortYear ?? 0));
   } catch (error) {
-    if (!includeDrafts && isOfflineOrUnavailableError(error)) {
-      try {
-        const items = await restListPublished<Omit<MilestoneItem, 'id'>>(path, 50);
-        return items.sort((a, b) => (a.sortYear ?? 0) - (b.sortYear ?? 0));
-      } catch {
-        throw new OfflineReadError();
-      }
-    }
     if (isOfflineOrUnavailableError(error)) {
       throw new OfflineReadError();
     }
-    handleFirestoreError(error, OperationType.LIST, path);
+    try {
+      const colRef = collection(db, path);
+      const q = includeDrafts
+        ? query(colRef, limit(100))
+        : query(colRef, where('status', '==', 'published'), limit(50));
+      const snap = await getDocs(q);
+      const items = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<MilestoneItem, 'id'>),
+      }));
+      return items.sort((a, b) => (a.sortYear ?? 0) - (b.sortYear ?? 0));
+    } catch (sdkError) {
+      if (isOfflineOrUnavailableError(sdkError)) {
+        throw new OfflineReadError();
+      }
+      handleFirestoreError(sdkError, OperationType.LIST, path);
+    }
   }
 }
 
@@ -556,9 +584,16 @@ export async function deleteMilestone(id: string): Promise<void> {
 export async function fetchAdmins(): Promise<AdminMemberItem[]> {
   const path = 'admins';
   try {
+    if (auth.currentUser) {
+      const idToken = await auth.currentUser.getIdToken();
+      return await restListCollectionWithAuth<Omit<AdminMemberItem, 'id'>>(path, idToken, 50);
+    }
     const snap = await getDocs(query(collection(db, path), limit(50)));
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AdminMemberItem, 'id'>) }));
   } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      throw new OfflineReadError();
+    }
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }

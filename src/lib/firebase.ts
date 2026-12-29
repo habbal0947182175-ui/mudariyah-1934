@@ -12,14 +12,10 @@ const app = initializeApp(firebaseConfig);
 
 function createFirestoreDb() {
   try {
-    // Force HTTP long-polling to avoid WebChannel streaming hangs behind proxies/iframes
     return initializeFirestore(
       app,
       {
-        experimentalForceLongPolling: true,
-        experimentalLongPollingOptions: {
-          timeoutSeconds: 20,
-        },
+        experimentalAutoDetectLongPolling: true,
         ignoreUndefinedProperties: true,
       },
       firebaseConfig.firestoreDatabaseId

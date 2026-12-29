@@ -140,9 +140,11 @@ export function PublicSite({
               </div>
 
               <div className="lg:col-span-5 flex flex-col items-center justify-center">
-                <div className="bg-white border border-[#E4D5C3] p-6 sm:p-8 flex items-center justify-center shadow-[0_8px_30px_rgba(75,38,114,0.06)]">
-                  <TroopEmblem logoUrl={settings.logoUrl} size="xl" />
-                </div>
+                <TroopEmblem
+                  logoUrl={settings.logoUrl}
+                  size="xl"
+                  imgClassName="mix-blend-multiply"
+                />
               </div>
             </div>
           </div>
@@ -762,9 +764,7 @@ export function PublicSite({
       <footer className="bg-[#371A56] text-[#FFF8EF]">
         <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-12 flex flex-col md:flex-row items-center md:items-start justify-between gap-8">
           <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-right">
-            <div className="bg-[#FFF8EF] p-1">
-              <TroopEmblem logoUrl={settings.logoUrl} size="sm" />
-            </div>
+            <TroopEmblem logoUrl={settings.logoUrl} size="sm" />
             <div>
               <p className="font-display text-xl font-bold text-[#FFF8EF]">
                 {settings.troopName}

@@ -198,9 +198,7 @@ export function AdminDashboard({
       <header className="sticky top-0 z-30 bg-[#371A56] text-[#FFF8EF] border-b border-[#FFB323]/30">
         <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="bg-[#FFF8EF] p-0.5 shrink-0">
-              <TroopEmblem logoUrl={settings.logoUrl} size="sm" />
-            </div>
+            <TroopEmblem logoUrl={settings.logoUrl} size="sm" />
             <span className="font-display text-lg font-bold truncate">
               لوحة إدارة {settings.troopName}
             </span>

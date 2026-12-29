@@ -8,6 +8,7 @@ interface TroopEmblemProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
   showPlaceholderNote?: boolean;
   className?: string;
+  imgClassName?: string;
 }
 
 const SIZE_CLASSES = {
@@ -21,6 +22,7 @@ export function TroopEmblem({
   logoUrl,
   size = 'lg',
   className = '',
+  imgClassName = '',
 }: TroopEmblemProps) {
   const [customFailed, setCustomFailed] = useState(false);
   const customSrc = isSafeDisplayImageSrc(logoUrl);
@@ -28,7 +30,7 @@ export function TroopEmblem({
 
   return (
     <div
-      className={`relative flex items-center justify-center shrink-0 ${SIZE_CLASSES[size]} ${className}`}
+      className={`relative flex items-center justify-center shrink-0 bg-transparent p-0 ${SIZE_CLASSES[size]} ${className}`}
     >
       <img
         src={src}
@@ -39,7 +41,7 @@ export function TroopEmblem({
             setCustomFailed(true);
           }
         }}
-        className="w-full h-full object-contain select-none"
+        className={`w-full h-full object-contain bg-transparent select-none ${imgClassName}`}
         draggable={false}
       />
     </div>

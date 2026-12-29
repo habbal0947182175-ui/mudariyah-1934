@@ -44,7 +44,7 @@ function decodeDocument<T>(doc: FirestoreRestDocument): T & { id: string } {
   return result as T & { id: string };
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 8000): Promise<Response> {
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 12000): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -54,19 +54,50 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 8000
   }
 }
 
+export class RestHttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'RestHttpError';
+    this.status = status;
+  }
+}
+
+function buildAuthHeaders(idToken?: string): Record<string, string> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (idToken) {
+    headers.Authorization = `Bearer ${idToken}`;
+  }
+  return headers;
+}
+
 /**
- * Public read-only REST fallback respecting identical firestore.rules.
- * Used when the browser's persistent Firestore WebChannel stalls offline.
+ * Direct HTTPS REST read helpers obeying identical firestore.rules.
+ * Avoids Firestore JS SDK WebChannel 10-second hangs behind proxies/iframes.
  */
 export async function restGetPublicDoc<T>(path: string): Promise<T | null> {
   const res = await fetchWithTimeout(`${BASE_URL}/${path}${API_KEY_PARAM}`, {
     method: 'GET',
-    headers: { Accept: 'application/json' },
+    headers: buildAuthHeaders(),
     cache: 'no-store',
   });
   if (res.status === 404) return null;
   if (!res.ok) {
-    throw new Error(`REST GET failed (${res.status}) for ${path}`);
+    throw new RestHttpError(res.status, `REST GET failed (${res.status}) for ${path}`);
+  }
+  const data = (await res.json()) as FirestoreRestDocument;
+  return decodeDocument<T>(data);
+}
+
+export async function restGetDocWithAuth<T>(path: string, idToken: string): Promise<T | null> {
+  const res = await fetchWithTimeout(`${BASE_URL}/${path}${API_KEY_PARAM}`, {
+    method: 'GET',
+    headers: buildAuthHeaders(idToken),
+    cache: 'no-store',
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new RestHttpError(res.status, `REST GET failed (${res.status}) for ${path}`);
   }
   const data = (await res.json()) as FirestoreRestDocument;
   return decodeDocument<T>(data);
@@ -98,10 +129,30 @@ export async function restListPublished<T>(
     }),
   });
   if (!res.ok) {
-    throw new Error(`REST LIST failed (${res.status}) for ${collectionId}`);
+    throw new RestHttpError(res.status, `REST LIST failed (${res.status}) for ${collectionId}`);
   }
   const rows = (await res.json()) as Array<{ document?: FirestoreRestDocument }>;
   return rows
     .filter((row): row is { document: FirestoreRestDocument } => Boolean(row.document))
     .map((row) => decodeDocument<T>(row.document));
+}
+
+export async function restListCollectionWithAuth<T>(
+  collectionId: string,
+  idToken: string,
+  maxItems = 100
+): Promise<Array<T & { id: string }>> {
+  const sep = API_KEY_PARAM ? '&' : '?';
+  const url = `${BASE_URL}/${collectionId}${API_KEY_PARAM}${sep}pageSize=${encodeURIComponent(String(maxItems))}`;
+  const res = await fetchWithTimeout(url, {
+    method: 'GET',
+    headers: buildAuthHeaders(idToken),
+    cache: 'no-store',
+  });
+  if (res.status === 404) return [];
+  if (!res.ok) {
+    throw new RestHttpError(res.status, `REST LIST failed (${res.status}) for ${collectionId}`);
+  }
+  const data = (await res.json()) as { documents?: FirestoreRestDocument[] };
+  return (data.documents ?? []).map((doc) => decodeDocument<T>(doc));
 }
