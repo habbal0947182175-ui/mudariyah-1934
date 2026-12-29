@@ -30,6 +30,7 @@ export const LIMITS = {
   milestoneTitle: 200,
   milestoneDescription: 4000,
   adminLabel: 120,
+  adminEmail: 128,
 } as const;
 
 const URL_REGEX = /^https?:\/\/.+/i;
@@ -39,6 +40,7 @@ const RASTER_DATA_URL_PREFIXES = [
   'data:image/webp;base64,',
 ];
 const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
+const EMAIL_ID_REGEX = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
 
 export function trimToMax(value: string, max: number): string {
   return value.trim().slice(0, max);
@@ -83,6 +85,15 @@ export function sanitizeHref(value: string): string | null {
 
 export function isValidDocId(id: string): boolean {
   return id.length >= 1 && id.length <= LIMITS.id && SAFE_ID_REGEX.test(id);
+}
+
+export function normalizeAdminEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+export function isValidAdminEmail(email: string): boolean {
+  const normalized = normalizeAdminEmail(email);
+  return normalized.length >= 5 && normalized.length <= LIMITS.adminEmail && EMAIL_ID_REGEX.test(normalized);
 }
 
 export function generateSafeId(prefix: string): string {

@@ -80,6 +80,14 @@ export interface AdminMemberItem {
   createdAt?: Timestamp;
 }
 
+export interface AdminEmailMemberItem {
+  id: string;
+  email: string;
+  label: string;
+  addedBy: string;
+  createdAt?: Timestamp;
+}
+
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   troopName: 'الفوج الأول (المضرية) في حمص',
   foundingYear: '1934',

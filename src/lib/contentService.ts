@@ -27,7 +27,9 @@ import {
 import { compressImageForUpload } from './imageCompressor';
 import {
   DEFAULT_SITE_SETTINGS,
+  PRIMARY_ADMIN_EMAIL,
   type ActivityItem,
+  type AdminEmailMemberItem,
   type AdminMemberItem,
   type GalleryPhotoItem,
   type MilestoneItem,
@@ -37,11 +39,13 @@ import {
 } from '../types/content';
 import {
   generateSafeId,
+  isValidAdminEmail,
   isValidDocId,
   isValidOptionalImageSrc,
   isValidOptionalUrl,
   isValidRequiredImageSrc,
   LIMITS,
+  normalizeAdminEmail,
   trimToMax,
 } from './validation';
 
@@ -625,6 +629,58 @@ export async function removeAdminMember(adminUid: string): Promise<void> {
     await deleteDoc(doc(db, 'admins', adminUid));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `admins/${adminUid}`);
+  }
+}
+
+export async function fetchAdminEmails(): Promise<AdminEmailMemberItem[]> {
+  const path = 'adminEmails';
+  try {
+    if (auth.currentUser) {
+      const idToken = await auth.currentUser.getIdToken();
+      return await restListCollectionWithAuth<Omit<AdminEmailMemberItem, 'id'>>(path, idToken, 50);
+    }
+    const snap = await getDocs(query(collection(db, path), limit(50)));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AdminEmailMemberItem, 'id'>) }));
+  } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      throw new OfflineReadError();
+    }
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function addAdminEmail(emailInput: string, label: string): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('يجب تسجيل الدخول بحساب المالك الرئيسي.');
+  const cleanEmail = normalizeAdminEmail(emailInput);
+  if (!isValidAdminEmail(cleanEmail)) {
+    throw new Error('يرجى إدخال بريد إلكتروني صالح (مثال: name@gmail.com).');
+  }
+  if (cleanEmail === PRIMARY_ADMIN_EMAIL.toLowerCase()) {
+    throw new Error('هذا البريد هو حساب المالك الرئيسي ويمتلك صلاحية الإدارة تلقائيًا.');
+  }
+  const cleanLabel = trimToMax(label, LIMITS.adminLabel);
+  if (!cleanLabel) throw new Error('يرجى إدخال اسم توضيحي للمدير.');
+
+  try {
+    await setDoc(doc(db, 'adminEmails', cleanEmail), {
+      email: cleanEmail,
+      label: cleanLabel,
+      addedBy: uid,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `adminEmails/${cleanEmail}`);
+  }
+}
+
+export async function removeAdminEmail(email: string): Promise<void> {
+  const cleanEmail = normalizeAdminEmail(email);
+  if (!isValidAdminEmail(cleanEmail)) throw new Error('بريد إلكتروني غير صالح.');
+  try {
+    await deleteDoc(doc(db, 'adminEmails', cleanEmail));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `adminEmails/${cleanEmail}`);
   }
 }
 

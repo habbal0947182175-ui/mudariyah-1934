@@ -367,6 +367,39 @@
         "addedBy",
         "createdAt"
       ]
+    },
+    "AdminEmailMember": {
+      "title": "AdminEmailMember",
+      "description": "Authorized troop administrator record keyed by normalized lowercase Google email address.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "email",
+        "label",
+        "addedBy",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -392,7 +425,11 @@
     },
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminMember" },
-      "description": "Authorized administrator registry managed exclusively by the verified primary owner email."
+      "description": "Legacy authorized administrator registry by UID, managed exclusively by the verified primary owner email."
+    },
+    "/adminEmails/{emailId}": {
+      "schema": { "$ref": "#/entities/AdminEmailMember" },
+      "description": "Authorized administrator registry by lowercase Google email address, managed exclusively by the verified primary owner email."
     }
   }
 }

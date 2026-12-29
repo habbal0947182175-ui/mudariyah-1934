@@ -33,9 +33,21 @@ service cloud.firestore {
       return isVerified() && request.auth.token.email == 'habbal0947182175@gmail.com';
     }
 
+    function isValidEmailDocId(id) {
+      return id is string && id.size() >= 5 && id.size() <= 128
+        && id.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
     function isAdmin() {
       return isPrimaryAdmin() || (
-        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        isVerified() && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+          (
+            request.auth.token.email is string
+            && request.auth.token.email.size() >= 5
+            && exists(/databases/$(database)/documents/adminEmails/$(request.auth.token.email.lower()))
+          )
+        )
       );
     }
 
@@ -188,6 +200,15 @@ service cloud.firestore {
     function isValidAdminMember(data) {
       return data.keys().hasAll(['label', 'addedBy', 'createdAt'])
         && data.keys().hasOnly(['label', 'addedBy', 'createdAt'])
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAdminEmailMember(data) {
+      return data.keys().hasAll(['email', 'label', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['email', 'label', 'addedBy', 'createdAt'])
+        && isValidEmailDocId(data.email)
         && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
         && data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128
         && isValidTimestamp(data.createdAt);
@@ -350,6 +371,35 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['label']);
 
       allow delete: if isValidId(adminUid) && isPrimaryAdmin();
+    }
+
+    // ─── /adminEmails/{emailId} ──────────────────────────────────────
+    match /adminEmails/{emailId} {
+      allow get: if isValidEmailDocId(emailId) && (
+        isPrimaryAdmin() || (
+          isVerified()
+          && request.auth.token.email is string
+          && request.auth.token.email.lower() == emailId
+        )
+      );
+      allow list: if isPrimaryAdmin();
+
+      allow create: if isValidEmailDocId(emailId)
+        && isPrimaryAdmin()
+        && isValidAdminEmailMember(incoming())
+        && incoming().email == emailId
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidEmailDocId(emailId)
+        && isPrimaryAdmin()
+        && isValidAdminEmailMember(incoming())
+        && incoming().email == existing().email
+        && incoming().addedBy == existing().addedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label']);
+
+      allow delete: if isValidEmailDocId(emailId) && isPrimaryAdmin();
     }
   }
 }

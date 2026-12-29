@@ -3,7 +3,7 @@ import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebas
 import { auth, googleProvider } from '../lib/firebase';
 import { restGetDocWithAuth } from '../lib/firestoreRestFallback';
 import { PRIMARY_ADMIN_EMAIL } from '../types/content';
-import { isValidDocId } from '../lib/validation';
+import { isValidAdminEmail, isValidDocId, normalizeAdminEmail } from '../lib/validation';
 
 interface AuthContextValue {
   user: User | null;
@@ -39,8 +39,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const verifiedEmail = nextUser.emailVerified && nextUser.email === PRIMARY_ADMIN_EMAIL;
-      if (verifiedEmail) {
+      const normalizedEmail = nextUser.email ? normalizeAdminEmail(nextUser.email) : '';
+      const verifiedPrimary =
+        nextUser.emailVerified && normalizedEmail === PRIMARY_ADMIN_EMAIL.toLowerCase();
+      if (verifiedPrimary) {
         setIsPrimaryAdmin(true);
         setIsAdmin(true);
         setAdminCheckDone(true);
@@ -48,7 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       setIsPrimaryAdmin(false);
-      if (!nextUser.emailVerified || !isValidDocId(nextUser.uid)) {
+      if (!nextUser.emailVerified) {
         setIsAdmin(false);
         setAdminCheckDone(true);
         return;
@@ -57,11 +59,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAdminCheckDone(false);
       try {
         const idToken = await nextUser.getIdToken();
-        const adminDoc = await restGetDocWithAuth<{ label?: string }>(
-          `admins/${nextUser.uid}`,
-          idToken
-        );
-        setIsAdmin(Boolean(adminDoc));
+        let authorized = false;
+
+        if (normalizedEmail && isValidAdminEmail(normalizedEmail)) {
+          try {
+            const emailDoc = await restGetDocWithAuth<{ email?: string }>(
+              `adminEmails/${encodeURIComponent(normalizedEmail)}`,
+              idToken
+            );
+            if (emailDoc) authorized = true;
+          } catch {
+            // Continue to check legacy UID admin doc
+          }
+        }
+
+        if (!authorized && isValidDocId(nextUser.uid)) {
+          const adminDoc = await restGetDocWithAuth<{ label?: string }>(
+            `admins/${nextUser.uid}`,
+            idToken
+          );
+          if (adminDoc) authorized = true;
+        }
+
+        setIsAdmin(authorized);
       } catch {
         setIsAdmin(false);
       } finally {
